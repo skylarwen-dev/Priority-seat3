@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>當資訊不同步，誰來承擔？成本配對小遊戲</title>
+
+    <!-- Bootstrap 4.6 CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.slim.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <style>
+        body {
+            background-color: #f5f7fb;
+            font-family: "Noto Sans TC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        .page-wrap {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+        }
+
+        .game-card {
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+            border: none;
+        }
+
+        .section-badge {
+            font-size: 0.8rem;
+            letter-spacing: 0.08em;
+        }
+
+        .token {
+            background: white;
+            border-radius: 999px;
+            padding: 0.5rem 0.9rem;
+            margin-bottom: 0.5rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
+            cursor: grab;
+            user-select: none;
+            width: 100%;
+            font-size: 0.95rem;
+        }
+
+        .token span {
+            flex: 1;
+        }
+
+        .token small {
+            font-size: 0.75rem;
+            color: #999;
+            margin-left: 0.5rem;
+        }
+
+        .token.dragging {
+            opacity: 0.6;
+        }
+
+        .drop-zone {
+            border-radius: 0.9rem;
+            border: 2px dashed #ced4da;
+            padding: 0.75rem;
+            min-height: 70px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+            background-color: #ffffff;
+        }
+
+        .drop-zone.highlight {
+            border-color: #4f8df5;
+            background-color: #eef4ff;
+            box-shadow: 0 0 0 2px rgba(79, 141, 245, 0.3);
+        }
+
+        .drop-zone-label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.09em;
+            color: #999;
+        }
+
+        .drop-zone-title {
+            font-weight: 600;
+        }
+
+        .status-text {
+            min-height: 2.2rem;
+        }
+
+        .result-explain {
+            font-size: 0.9rem;
+        }
+
+        .badge-cost {
+            font-size: 0.75rem;
+        }
+
+        @media (max-width: 767.98px) {
+            .token {
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container page-wrap">
+        <div class="row justify-content-center w-100">
+            <div class="col-lg-10 col-xl-9">
+                <div class="card game-card">
+                    <div class="card-body p-4 p-md-5">
+                        <!-- 標題區 -->
+                        <div class="mb-4">
+                            <span class="badge badge-dark section-badge mb-2">
+                                INFORMATION GAP · 成本配對
+                            </span>
+                            <h2 class="mb-2">當資訊不同步，誰來承擔？</h2>
+                            <p class="text-muted mb-1">
+                                同一件優先席事件，有的人只看到剪輯影片，有的人只看標題，有的人只聽朋友說。
+                                當資訊不同步時，代價不只是一點小誤會，而是變成各種「成本」慢慢堆積。
+                            </p>
+                            <p class="text-muted mb-0">
+                                把下面的「代價貼紙」拖曳到你覺得對應的「成本格子」，看看最後是誰在幫資訊不一致買單。
+                            </p>
+                        </div>
+
+                        <!-- 說明小框 -->
+                        <div class="alert alert-info py-2 px-3 mb-4">
+                            <strong>玩法說明：</strong>
+                            <br>左邊是四張代價貼紙：誤會變多、宣傳白費、一直吵、社會撕裂。
+                            <br>右邊是四種成本：情緒成本、公共成本、時間成本、社會成本。
+                            <br>拖曳貼紙到你認為最對應的成本格子，完成後按「結算結果」看看你配對了幾組。
+                        </div>
+
+                        <!-- 狀態列與按鈕 -->
+                        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3">
+                            <div id="status" class="status-text text-primary mb-2 mb-md-0">
+                                拖曳一張代價貼紙到右邊的成本格子，開始遊戲。
+                            </div>
+                            <div>
+                                <button id="checkBtn" class="btn btn-primary btn-sm mr-2">
+                                    結算結果
+                                </button>
+                                <button id="resetBtn" class="btn btn-outline-secondary btn-sm">
+                                    重新開始
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 遊戲主體 -->
+                        <div class="row">
+                            <!-- 左：代價貼紙 -->
+                            <div class="col-md-5 mb-4 mb-md-0">
+                                <h6 class="text-muted mb-2">代價貼紙</h6>
+                                <p class="text-muted" style="font-size:0.85rem;">
+                                    想像這些是資訊不同步時出現的「後果」。把它們拖到你覺得最對應的成本上。
+                                </p>
+                                <div id="tokensContainer">
+                                    <!-- 代價貼紙由 JS 動態產生 -->
+                                </div>
+                            </div>
+
+                            <!-- 右：成本格子 -->
+                            <div class="col-md-7">
+                                <h6 class="text-muted mb-2">誰來承擔這些成本？</h6>
+
+                                <div class="row">
+                                    <div class="col-sm-6 mb-3">
+                                        <div class="drop-zone" data-id="emotion">
+                                            <div class="drop-zone-label">成本類型</div>
+                                            <div class="drop-zone-title">情緒成本</div>
+                                            <small class="text-muted">委屈、憤怒、不被理解的心情。</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-6 mb-3">
+                                        <div class="drop-zone" data-id="public">
+                                            <div class="drop-zone-label">成本類型</div>
+                                            <div class="drop-zone-title">公共成本</div>
+                                            <small class="text-muted">宣導、制度、公共資源被消耗。</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-6 mb-3">
+                                        <div class="drop-zone" data-id="time">
+                                            <div class="drop-zone-label">成本類型</div>
+                                            <div class="drop-zone-title">時間成本</div>
+                                            <small class="text-muted">重複解釋、爭論、開會和釐清。</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-6 mb-3">
+                                        <div class="drop-zone" data-id="social">
+                                            <div class="drop-zone-label">成本類型</div>
+                                            <div class="drop-zone-title">社會成本</div>
+                                            <small class="text-muted">標籤化、撕裂、群體對立。</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 結果區 -->
+                        <hr class="mt-4">
+                        <div id="result" class="result-explain text-muted">
+                            小提醒：沒有絕對「唯一正確」的感受，但我們可以一起看見——
+                            當資訊不同步時，成本其實是被很多人分著默默承擔的。
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const tokensData = [
+            {
+                id: "emotion",
+                label: "誤會變多",
+                note: "彼此猜來猜去，心很累。",
+                correctCost: "emotion"
+            },
+            {
+                id: "public",
+                label: "宣傳白費",
+                note: "公告沒同步、宣導被誤解。",
+                correctCost: "public"
+            },
+            {
+                id: "time",
+                label: "一直吵",
+                note: "反覆爭論、釐清耗時間。",
+                correctCost: "time"
+            },
+            {
+                id: "social",
+                label: "社會撕裂",
+                note: "群體互相貼標籤、對立。",
+                correctCost: "social"
+            }
+        ];
+
+        const explanations = {
+            emotion: "情緒成本 × 誤會變多：資訊不清楚時，人往往先用情緒補完空白——委屈、生氣、受傷都在這裡累積。",
+            public: "公共成本 × 宣傳白費：制度宣導沒對齊、公告沒更新，讓公共資源被浪費，也讓政策更難推動。",
+            time: "時間成本 × 一直吵：資訊不同步，大家就得花更多時間重複解釋、爭論、開會、再釐清一次。",
+            social: "社會成本 × 社會撕裂：長期下來，誤會和對立會變成標籤和仇視，最後是整個社會一起付出代價。"
+        };
+
+        const tokensContainer = document.getElementById("tokensContainer");
+        const dropZones = document.querySelectorAll(".drop-zone");
+        const statusEl = document.getElementById("status");
+        const resultEl = document.getElementById("result");
+        const checkBtn = document.getElementById("checkBtn");
+        const resetBtn = document.getElementById("resetBtn");
+
+        let currentDragged = null;
+
+        function setStatus(text, type = "primary") {
+            statusEl.textContent = text;
+            statusEl.className = "status-text text-" + type;
+        }
+
+        function createTokenElement(token) {
+            const div = document.createElement("div");
+            div.className = "token";
+            div.draggable = true;
+            div.dataset.id = token.id;
+            div.dataset.correctCost = token.correctCost;
+            div.innerHTML = `
+                <span>${token.label}</span>
+                <small>${token.note}</small>
+            `;
+
+            div.addEventListener("dragstart", (e) => {
+                currentDragged = div;
+                div.classList.add("dragging");
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", token.id);
+            });
+
+            div.addEventListener("dragend", () => {
+                currentDragged = null;
+                div.classList.remove("dragging");
+            });
+
+            return div;
+        }
+
+        function initTokens() {
+            tokensContainer.innerHTML = "";
+            tokensData.forEach(token => {
+                const el = createTokenElement(token);
+                tokensContainer.appendChild(el);
+            });
+        }
+
+        function initDropZones() {
+            dropZones.forEach(zone => {
+                zone.innerHTML = `
+                    <div class="drop-zone-label">成本類型</div>
+                    <div class="drop-zone-title">${zone.querySelector(".drop-zone-title").textContent}</div>
+                    <small class="text-muted">${zone.querySelector("small").textContent}</small>
+                `;
+                zone.dataset.current = "";
+            });
+        }
+
+        dropZones.forEach(zone => {
+            zone.addEventListener("dragover", (e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                zone.classList.add("highlight");
+            });
+
+            zone.addEventListener("dragleave", () => {
+                zone.classList.remove("highlight");
+            });
+
+            zone.addEventListener("drop", (e) => {
+                e.preventDefault();
+                zone.classList.remove("highlight");
+                if (!currentDragged) return;
+
+                // 如果這個 token 原本在某個 drop-zone 裡，要先清理原本那個 zone 的 current
+                dropZones.forEach(z => {
+                    if (z.contains(currentDragged)) {
+                        z.dataset.current = "";
+                    }
+                });
+
+                // 放入新的 zone
+                zone.appendChild(currentDragged);
+                zone.dataset.current = currentDragged.dataset.correctCost;
+                setStatus("你剛剛做了一個配對：試著想想，這樣的代價，為什麼會落在這個成本上？", "primary");
+            });
+        });
+
+        function checkResult() {
+            let filled = 0;
+            let correct = 0;
+            let lines = [];
+
+            dropZones.forEach(zone => {
+                const zoneId = zone.getAttribute("data-id");
+                const current = zone.dataset.current;
+                const hasToken = zone.querySelector(".token");
+
+                if (hasToken) {
+                    filled++;
+                    if (current === zoneId) {
+                        correct++;
+                        lines.push(`✅ ${explanations[zoneId]}`);
+                    } else {
+                        lines.push(`⚠️ 在「${zone.querySelector(".drop-zone-title").textContent}」這一格，你可以再想想：這種代價還可能牽涉到哪些成本？`);
+                    }
+                } else {
+                    lines.push(`⬜ 「${zone.querySelector(".drop-zone-title").textContent}」目前還是空的，看看有沒有哪張貼紙適合放進來。`);
+                }
+            });
+
+            if (filled < 4) {
+                setStatus(`你已經放好了 ${filled}/4 張貼紙，可以繼續完成再結算。`, "warning");
+            } else {
+                setStatus(`你完成了所有配對，當中有 ${correct}/4 組和我們預設的對應相同。`, correct === 4 ? "success" : "info");
+            }
+
+            resultEl.innerHTML = lines.join("<br>");
+        }
+
+        function resetGame() {
+            initTokens();
+            initDropZones();
+            setStatus("拖曳一張代價貼紙到右邊的成本格子，開始遊戲。", "primary");
+            resultEl.innerHTML = `
+                小提醒：沒有絕對「唯一正確」的感受，但我們可以一起看見——
+                當資訊不同步時，成本其實是被很多人分著默默承擔的。
+            `;
+        }
+
+        checkBtn.addEventListener("click", checkResult);
+        resetBtn.addEventListener("click", resetGame);
+
+        // 初始化
+        resetGame();
+    </script>
+</body>
+
+</html>
